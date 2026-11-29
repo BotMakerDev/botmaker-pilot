@@ -1,10 +1,11 @@
 import { act, createElement, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Overview } from "./Overview";
 import { RunControls } from "./RunControls";
 import { StatusLine } from "./StatusLine";
-import type { ControlCmd, RunEntry, RunState } from "./types";
+import { RETRY_MS, WaitCard } from "./WaitCard";
+import type { ControlCmd, RunEntry, RunState, RunStatusInfo } from "./types";
 
 /** The parts of the stream screen: what each shows for a state, and what a touch on it sends. */
 
@@ -128,11 +129,11 @@ describe("the status line", () => {
 });
 
 describe("the overview", () => {
-  function overview(thumbs: Record<string, string>) {
+  function overview(thumbs: Record<string, string>, statuses: Record<string, RunStatusInfo> = {}) {
     const sent: ControlCmd[] = [];
     const picked: string[] = [];
     render(createElement(Overview, {
-      runs: RUNS, shownRun: "a", thumbs, frameRef: { current: null }, send: (cmd) => sent.push(cmd),
+      runs: RUNS, shownRun: "a", thumbs, statuses, frameRef: { current: null }, send: (cmd) => sent.push(cmd),
       onPick: (id) => picked.push(id), onClose: () => {},
     }));
     return { sent, picked };
@@ -157,5 +158,55 @@ describe("the overview", () => {
     const { picked } = overview({});
     click(".tile:not(.selected)");
     expect(picked).toEqual(["b"]);
+  });
+
+  test("a run that waits on you comes first in its bot, amber, with its card's headline", () => {
+    const card = { plugin: "sdk", headline: "Tap 64 on your phone", done: 0, total: 0, facts: [], picture: null, waits: true };
+    overview({}, { b: { cards: [card], ask: null } });
+    const farm = [...host.querySelectorAll("section")][0];
+    expect([...farm.querySelectorAll(".tile .label")].map((l) => l.textContent)).toEqual(["emu-2", "emu-1"]);
+    expect(find(".tile.waits .wait-headline").textContent).toBe("⏳ Tap 64 on your phone");
+  });
+});
+
+describe("the wait card", () => {
+  const ask = (kind: string, choices: string[] = []) => ({ id: 7, kind, prompt: "Which number?", choices });
+  function card(info: RunStatusInfo) {
+    const answered: string[] = [];
+    render(createElement(WaitCard, { info, onAnswer: (id, value) => answered.push(`${id}=${value}`) }));
+    return answered;
+  }
+
+  test("shows nothing while the run waits on nobody", () => {
+    card({ cards: [{ plugin: "sdk", headline: "Farming", done: 1, total: 3, facts: [], picture: null, waits: false }], ask: null });
+    expect(host.querySelector(".wait-card")).toBeNull();
+  });
+
+  test("a choice is answered once, whichever button is pressed after", () => {
+    const answered = card({ cards: [], ask: ask("choice", ["12", "64"]) });
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>(".answer button")];
+    act(() => buttons[1].click());
+    act(() => buttons[0].click());
+    expect(answered).toEqual(["7=64"]);
+    expect(buttons.every((b) => b.disabled)).toBe(true);
+  });
+
+  test("an ask still open after its answer was refused may be answered again", () => {
+    vi.useFakeTimers();
+    try {
+      const answered = card({ cards: [], ask: ask("yes-no") });
+      act(() => find<HTMLButtonElement>(".answer button").click());
+      act(() => vi.advanceTimersByTime(RETRY_MS));
+      act(() => find<HTMLButtonElement>(".answer button").click());
+      expect(answered).toEqual(["7=true", "7=true"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("a whole number is sent only when it is one", () => {
+    const answered = card({ cards: [], ask: ask("whole") });
+    expect(find<HTMLButtonElement>(".answer button").disabled).toBe(true);
+    expect(answered).toEqual([]);
   });
 });

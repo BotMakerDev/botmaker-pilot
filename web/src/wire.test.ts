@@ -26,7 +26,7 @@ import type { Endpoint, TelemetryEvent, TraceLine } from "./types";
 const GOLDEN_PATH = join(process.cwd(), "src", "wire-golden.json");
 
 /** Update together with `GOLDEN_SHA256` in the Studio repo's `TelemetryWireContractTest`. */
-const GOLDEN_SHA256 = "082991fdd1cedc38faeb75d6ab14c17656e1f16e5fe6226264da5b91e66daeac";
+const GOLDEN_SHA256 = "5d018eeb882ab33826e3f34ad0f6f2c9d8b82488d6cb88642d0aad1ee5149bcf";
 
 const CORPUS = JSON.parse(readFileSync(GOLDEN_PATH, "utf8")) as Record<string, Record<string, unknown>>;
 
@@ -96,6 +96,7 @@ interface Decoded {
   runs: Api["runs"];
   shownRun: string | null;
   thumbs: Record<string, string>;
+  statuses: Api["statuses"];
 }
 
 /**
@@ -123,6 +124,7 @@ function deliver(caseName: string): Decoded {
     runs: [...api.runs],
     shownRun: api.shownRun,
     thumbs: { ...api.thumbs },
+    statuses: { ...api.statuses },
   };
   h.unmount();
   covered.add(caseName);
@@ -334,6 +336,23 @@ describe("what the client makes of a state message", () => {
     const api = deliver("ping");
     expect(api.notice).toBeNull();
     expect(api.overlays).toHaveLength(0);
+  });
+});
+
+describe("what the client makes of a status message", () => {
+  test("a run's cards and its question are held by its run id", () => {
+    const api = deliver("status.waiting");
+    const info = api.statuses["20261127-101500-a1b2"];
+    expect(info.cards).toEqual(CORPUS["status.waiting"].cards);
+    expect(info.cards[0]).toMatchObject({ headline: "Tap 64 on your phone", done: 2, total: 5, waits: true });
+    expect(info.cards[0].picture).toEqual({ data: "iVBORw==", mime: "image/png", caption: "the number" });
+    expect(info.ask).toEqual({ id: 7, kind: "choice", prompt: "Which number did you tap?", choices: ["12", "64", "87"] });
+    expect(api.notice).toBeNull();
+  });
+
+  test("no cards and no question holds nothing for that run", () => {
+    const api = deliver("status.cleared");
+    expect(api.statuses).toEqual({});
   });
 });
 

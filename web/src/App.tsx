@@ -23,6 +23,8 @@ import { UpdateLink } from "./UpdateLink";
 import { StatusLine, type MenuItem } from "./StatusLine";
 import { RunControls } from "./RunControls";
 import { Overview } from "./Overview";
+import { WaitCard } from "./WaitCard";
+import { statusOf } from "./status";
 import { choosable, siblings } from "./runs";
 
 /** What the overlay says while the socket is not live. */
@@ -45,8 +47,9 @@ export function App() {
   const { available: updateAvailable, latest } = useAppUpdate();
   const {
     status, runState, backgroundInput, reason, frameRef, overlaysRef, trace, clearTrace, send, inputKinds,
-    notice, runs, shownRun, pick, thumbs, clearThumbs,
+    notice, runs, shownRun, pick, thumbs, clearThumbs, statuses, answer,
   } = usePilot(endpoint);
+  const shownStatus = statusOf(statuses, shownRun);
   const connected = status === "connected";
   useKeepAwake(connected);
   const [keyboard, setKeyboard] = useState(false);
@@ -210,6 +213,7 @@ export function App() {
             {...gestures}
           />
           {connected && reason && <div className="no-picture">{reason}</div>}
+          {connected && shownStatus && <WaitCard info={shownStatus} onAnswer={answer} />}
           {interact && (
             <div className="touch-badge">
               ✋ Touch controls the PC
@@ -255,6 +259,7 @@ export function App() {
           runs={runs}
           shownRun={shownRun}
           thumbs={thumbs}
+          statuses={statuses}
           frameRef={frameRef}
           send={send}
           onPick={(run) => {

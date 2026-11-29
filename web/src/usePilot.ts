@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
-  ConnStatus, ControlCmd, Endpoint, Frame, RunEntry, RunState, TelemetryEvent, TraceLine, VideoStreamInfo,
+  ConnStatus, ControlCmd, Endpoint, Frame, RunAsk, RunEntry, RunState, RunStatusInfo, StatusCard, TelemetryEvent,
+  TraceLine, VideoStreamInfo,
 } from "./types";
 import { wsUrl } from "./config";
 
@@ -79,6 +80,8 @@ export function usePilot(endpoint: Endpoint | null) {
   const [shownRun, setShownRun] = useState<string | null>(null);
   // The overview's small pictures by run id, as image URLs.
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  // Each run's cards and open question, by run id ("" for the open project's run the host lists nowhere).
+  const [statuses, setStatuses] = useState<Record<string, RunStatusInfo>>({});
   const shownRef = useRef<string | null>(null);
   /** The run the user asked for and the host has not answered with yet. */
   const pickedRef = useRef<string | null>(null);
@@ -103,6 +106,12 @@ export function usePilot(endpoint: Endpoint | null) {
   );
 
   const clearThumbs = useCallback(() => setThumbs({}), []);
+
+  /**
+   * Answers ask `id`. The host's next `status` drops the question once it is taken; a `notice` says why when it was
+   * not (another client answered first).
+   */
+  const answer = useCallback((id: number, value: string) => send({ cmd: "answer", ask: id, value }), [send]);
 
   useEffect(() => {
     if (!endpoint) return;
@@ -131,6 +140,7 @@ export function usePilot(endpoint: Endpoint | null) {
     setRuns([]);
     setShownRun(null);
     setThumbs({});
+    setStatuses({});
     shownRef.current = null;
     pickedRef.current = null;
     runRef.current = "stopped";
@@ -280,6 +290,8 @@ export function usePilot(endpoint: Endpoint | null) {
         runs?: RunEntry[];
         runId?: string;
         jpeg?: string;
+        cards?: StatusCard[];
+        ask?: RunAsk | null;
       };
       try {
         msg = JSON.parse(text);
@@ -321,6 +333,16 @@ export function usePilot(endpoint: Endpoint | null) {
         const id = msg.runId;
         const url = `data:image/jpeg;base64,${msg.jpeg}`;
         setThumbs((held) => ({ ...held, [id]: url }));
+      }
+      else if (msg.type === "status" && typeof msg.runId === "string") {
+        const id = msg.runId;
+        const cards = Array.isArray(msg.cards) ? msg.cards : [];
+        const ask = msg.ask && typeof msg.ask.id === "number" ? msg.ask : null;
+        // No cards and no ask: the run told nothing more, or ended.
+        setStatuses((held) => {
+          const { [id]: _gone, ...rest } = held;
+          return cards.length === 0 && ask === null ? rest : { ...rest, [id]: { cards, ask } };
+        });
       }
       else if (msg.type === "ping") watchForSilence();
       else if (msg.type === "video") {
@@ -432,6 +454,6 @@ export function usePilot(endpoint: Endpoint | null) {
 
   return {
     status, runState, backgroundInput, reason, frameRef, overlaysRef, trace, clearTrace, send, inputKinds,
-    notice, runs, shownRun, pick, thumbs, clearThumbs,
+    notice, runs, shownRun, pick, thumbs, clearThumbs, statuses, answer,
   };
 }

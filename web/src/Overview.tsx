@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { ControlCmd, Frame, RunEntry } from "./types";
+import type { ControlCmd, Frame, RunEntry, RunStatusInfo } from "./types";
 import { byBot, counts, tileName } from "./runs";
+import { leadCard, waiting, waitingFirst } from "./status";
+import { Card } from "./WaitCard";
 
 /** How often the shown run's tile is redrawn from this phone's own picture. */
 const OWN_TILE_MS = 500;
@@ -11,6 +13,8 @@ interface Props {
   shownRun: string | null;
   /** The host's small pictures, by run id, as image URLs. */
   thumbs: Record<string, string>;
+  /** Each run's cards and question, by run id: a tile shows its lead card, amber while it waits. */
+  statuses: Record<string, RunStatusInfo>;
   frameRef: React.MutableRefObject<Frame | null>;
   send: (cmd: ControlCmd) => void;
   onPick: (run: string) => void;
@@ -21,7 +25,7 @@ interface Props {
  * Every run at once, grouped by bot. The host sends the small pictures only between `overview` on and off, which is
  * exactly while this is mounted. A tap selects the run for this phone.
  */
-export function Overview({ runs, shownRun, thumbs, frameRef, send, onPick, onClose }: Props) {
+export function Overview({ runs, shownRun, thumbs, statuses, frameRef, send, onPick, onClose }: Props) {
   useEffect(() => {
     send({ cmd: "overview", on: true });
     return () => send({ cmd: "overview", on: false });
@@ -39,13 +43,15 @@ export function Overview({ runs, shownRun, thumbs, frameRef, send, onPick, onClo
             {group.bot} <span>{counts(group.runs)}</span>
           </h2>
           <div className="tiles">
-            {group.runs.map((run) => {
+            {waitingFirst(group.runs, statuses).map((run) => {
               const selected = run.id === shownRun;
               const thumb = run.state === "stopped" ? undefined : thumbs[run.id];
+              const card = leadCard(statuses[run.id]);
+              const waits = waiting(statuses[run.id]);
               return (
                 <button
                   key={run.id}
-                  className={`tile${selected ? " selected" : ""}`}
+                  className={`tile${selected ? " selected" : ""}${waits ? " waits" : ""}`}
                   aria-current={selected || undefined}
                   onClick={() => onPick(run.id)}
                 >
@@ -58,6 +64,7 @@ export function Overview({ runs, shownRun, thumbs, frameRef, send, onPick, onClo
                     <span className={`dot ${run.state}`} />
                     {tileName(run)}
                   </span>
+                  {card && <Card card={card} small />}
                 </button>
               );
             })}

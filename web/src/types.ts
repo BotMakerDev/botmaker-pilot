@@ -93,6 +93,7 @@ export type ControlCmd =
   | { cmd: "overview"; on: boolean }
   | { cmd: "interact"; on: boolean; run?: string }
   | HelloCmd
+  | AnswerCmd
   | InputCmd
   | KeyCmd
   | TextCmd;
@@ -104,6 +105,56 @@ export type ControlCmd =
 export interface SelectCmd {
   cmd: "select";
   run?: string;
+}
+
+/** This phone answering an open question of a `status` message; taken once, whichever client answers first. */
+export interface AnswerCmd {
+  cmd: "answer";
+  ask: number;
+  value: string;
+}
+
+/** One fact of a card: a name and what it says. */
+export interface CardFact {
+  name: string;
+  value: string;
+}
+
+/** A card's picture: base64 bytes, `image/png` or `image/jpeg`, and its caption ("" for none). */
+export interface CardPicture {
+  data: string;
+  mime: string;
+  caption: string;
+}
+
+/**
+ * How one plugin of the bot says its run goes: a headline, a progress (`total` 0 for none), facts, its first picture
+ * and whether the run waits on you (the card's amber state).
+ */
+export interface StatusCard {
+  plugin: string;
+  headline: string;
+  done: number;
+  total: number;
+  facts: CardFact[];
+  picture: CardPicture | null;
+  waits: boolean;
+}
+
+/**
+ * The run's open question. `kind` is "text", "number", "whole", "yes-no" or "choice"; any other is asked as text.
+ */
+export interface RunAsk {
+  id: number;
+  kind: string;
+  prompt: string;
+  choices: string[];
+}
+
+/** A run's status (`{"type":"status",…}`): its cards and its question. No cards and no ask: nothing to show. */
+export interface RunStatusInfo {
+  cards: StatusCard[];
+  ask: RunAsk | null;
 }
 
 /** One live run of the host's list. `id` is the host's own and means nothing to the phone but to send it back. */

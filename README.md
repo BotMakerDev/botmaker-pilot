@@ -206,6 +206,7 @@ A bad token closes the socket with code 1008.
 | server → client | text | `{"type":"state","run":"running\|stopped\|paused","backgroundInput":true,"reason":…,"runId":…}` — `reason` and `runId` are omitted when there is none |
 | server → client | text | `{"type":"video","codec":…,"sx":…,"sy":…,"sw":…,"sh":…}` — a null `codec` ends the stream |
 | server → client | text | `{"type":"thumb","runId":…,"jpeg":<base64>}` — only while this phone's overview is open, at most once a second per run |
+| server → client | text | `{"type":"status","runId":…,"cards":[{"plugin":…,"headline":…,"done":2,"total":5,"facts":[{"name":…,"value":…}],"picture":{"data":<base64>,"mime":"image/png","caption":…}\|null,"waits":true}],"ask":{"id":7,"kind":"text\|number\|whole\|yes-no\|choice","prompt":…,"choices":[…]}\|null}` — on connect and when a run's status changes; no cards and no ask: nothing to show, or the run ended. `runId` `""` is the open project's own run |
 | server → client | text | `{"type":"telemetry", …}` |
 | server → client | text | `{"type":"trace","line":{"ts":…,"level":"debug\|info\|warn\|error\|","source":"Vision","text":…,"count":1}}` — the run's last 200 are replayed on connect |
 | server → client | text | `{"type":"input","kinds":["tap",…,"key","text"]}` on connect — the keyboard shows only when `key` is listed |
@@ -214,6 +215,7 @@ A bad token closes the socket with code 1008.
 | client → server | text | `{"cmd":"hello","accept":["h264"]}` |
 | client → server | text | `{"cmd":"select","run":id}` — this phone's pick; no `run` is the host's default |
 | client → server | text | `{"cmd":"overview","on":true}` |
+| client → server | text | `{"cmd":"answer","ask":7,"value":"64"}` — answers an open ask once, whichever client is first; a late answer gets a `notice` |
 | client → server | text | `{"cmd":"start\|stop\|pause\|resume","run":id}` — a `run` that is not the one the phone is shown is refused |
 | client → server | text | `{"cmd":"interact","on":true,"run":id}` — arm/disarm Touch; disarming is never refused |
 | client → server | text | `{"cmd":"input","kind":"tap\|down\|move\|up\|scroll","x":…,"y":…,"button":1,"amount":-1}` |

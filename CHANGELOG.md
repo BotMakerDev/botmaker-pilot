@@ -6,6 +6,16 @@ notes (`tools/changelog-section.sh`), and the release refuses a version with no 
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Releases up to 0.5.0 have their notes on their GitHub
 Release only.
 
+## [Unreleased]
+
+### Added
+
+- **What a run waits on you for, on the phone** (2026-11-29, spec `2026-11-29-run-waits-on-you-design.md`): the
+  host's new `status` message gives each run's plugin cards (headline, progress, facts, first picture) and its open
+  question. The run shown gets an amber card over its picture while it waits, with the question's answer (text,
+  number, whole number, yes/no or a choice), sent once by the new `answer` command; in All runs a waiting run is
+  amber, first in its bot, with its card's headline.
+
 ## [0.7.0] — 2026-11-27
 
 ### Added
